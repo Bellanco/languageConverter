@@ -34,8 +34,8 @@ def verify_json(json_file, dict_type):
     fields_missing = Counter()
     
     for entry in data:
-        for field in ["id", "word", "grammaticalInfo", "dialects", 
-                     "translation", "translations", "definitions"]:
+        for field in ["id", "word", "grammaticalInfo", 
+                     "translations", "definitions"]:
             if field in entry and entry[field]:
                 fields_present[field] += 1
             else:
@@ -45,27 +45,15 @@ def verify_json(json_file, dict_type):
     print(f"  id: {fields_present['id']:,}/{len(data)} (100%)")
     print(f"  word: {fields_present['word']:,}/{len(data)} (100%)")
     print(f"  grammaticalInfo: {fields_present['grammaticalInfo']:,}/{len(data)} ({fields_present['grammaticalInfo']/len(data)*100:.1f}%)")
-    print(f"  dialects: {fields_present['dialects']:,}/{len(data)} ({fields_present['dialects']/len(data)*100:.1f}%)")
-    print(f"  translation: {fields_present['translation']:,}/{len(data)} ({fields_present['translation']/len(data)*100:.1f}%)")
     print(f"  translations: {fields_present['translations']:,}/{len(data)} ({fields_present['translations']/len(data)*100:.1f}%)")
     print(f"  definitions: {fields_present['definitions']:,}/{len(data)} ({fields_present['definitions']/len(data)*100:.1f}%)")
     
-    # Validar dialects
-    print(f"\n🎯 VALIDACIÓN DE DIALECTS:")
+    # Validar dialects (solo dentro de translations)
+    print(f"\n🎯 VALIDACIÓN DE DIALECTS (en traducciones):")
     invalid_dialects = []
     duplicate_dialects = []
     
     for entry in data:
-        dial = entry.get("dialects", "")
-        if dial:
-            # Verificar caracteres válidos
-            if not all(c in "LMV" for c in dial):
-                invalid_dialects.append((entry.get("word"), dial))
-            
-            # Verificar duplicados
-            if len(dial) != len(set(dial)):
-                duplicate_dialects.append((entry.get("word"), dial))
-        
         # Verificar dialects en traducciones
         if "translations" in entry and entry["translations"]:
             for trans in entry["translations"]:
@@ -111,18 +99,16 @@ def verify_json(json_file, dict_type):
     
     # Verificar estructura de traducciones
     print(f"\n📚 ESTRUCTURA DE TRADUCCIONES:")
-    simple_trans = sum(1 for e in data if "translation" in e and e["translation"])
     array_trans = sum(1 for e in data if "translations" in e and e["translations"])
-    both_trans = sum(1 for e in data if (e.get("translation") and e.get("translations")))
+    no_trans = sum(1 for e in data if not ("translations" in e and e["translations"]))
     
-    print(f"  Con 'translation' simple: {simple_trans:,}")
     print(f"  Con 'translations' array: {array_trans:,}")
-    print(f"  Con AMBAS (error): {both_trans:,}")
+    print(f"  Sin traducciones: {no_trans:,}")
     
-    if both_trans > 0:
-        print(f"  ⚠️  ADVERTENCIA: {both_trans} entradas tienen AMBOS campos")
+    if no_trans > 0:
+        print(f"  ⚠️  ADVERTENCIA: {no_trans} entradas sin traducciones (solo definiciones)")
     else:
-        print(f"  ✅ Estructura de traducciones limpia (sin duplicados)")
+        print(f"  ✅ Todas las entradas tienen translations como array")
     
     # Tamaño de archivo
     file_size = json_file.stat().st_size / (1024 * 1024)
@@ -134,7 +120,7 @@ def verify_json(json_file, dict_type):
         len(invalid_dialects) == 0 and
         len(duplicate_dialects) == 0 and
         null_count == 0 and
-        both_trans == 0
+        no_trans == 0
     )
     
     print(f"\n{'='*80}")

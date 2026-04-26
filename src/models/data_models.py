@@ -16,14 +16,12 @@ class Translation:
 @dataclass
 class WordEntry:
     """
-    Entrada de palabra Fala→Español
-    Puede tener una traducción simple o múltiples traducciones
+    Entrada de palabra con array de traducciones
+    Estructura unificada: translations siempre es array
     """
     id: str
     word: str
-    dialects: Optional[str] = None
     grammaticalInfo: Optional[str] = None
-    translation: Optional[str] = None
     translations: Optional[List[Dict[str, Any]]] = None
     definitions: Optional[List[str]] = None
 
@@ -31,10 +29,11 @@ class WordEntry:
 @dataclass
 class ReverseWordEntry:
     """
-    Entrada de palabra Español→Fala
-    Siempre tiene array de traducciones
+    Entrada de palabra inversa también con array de traducciones
+    Estructura idéntica a WordEntry para consistencia
     """
     id: str
     word: str
     grammaticalInfo: Optional[str] = None
-    translations: List[Dict[str, Any]]
+    translations: Optional[List[Dict[str, Any]]] = None
+    definitions: Optional[List[str]] = None

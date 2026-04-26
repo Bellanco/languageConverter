@@ -64,17 +64,7 @@ def clean_entry(entry):
             if isinstance(val, field_type) and val.strip():
                 cleaned[field] = val
     
-    # Dialects - VALIDAR Y LIMPIAR
-    if "dialects" in entry and entry["dialects"]:
-        is_valid, clean_dialects = validate_dialects(entry["dialects"])
-        if is_valid and clean_dialects:
-            cleaned["dialects"] = clean_dialects
-    
-    # Translation (campo simple)
-    if "translation" in entry and entry["translation"]:
-        cleaned["translation"] = entry["translation"]
-    
-    # Translations (array)
+    # Translations (array) - SIEMPRE array, nunca campo simple
     if "translations" in entry and entry["translations"]:
         cleaned_translations = []
         for trans in entry["translations"]:

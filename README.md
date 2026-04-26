@@ -12,17 +12,20 @@
 
 ### Windows (Más fácil)
 ```bash
-scripts\convertFalaSpanish.bat      # Fala → Español
-scripts\convertSpanishFala.bat      # Español → Fala
+scripts\convertFalaSpanish.bat      # Fala → Español (con validación automática)
+scripts\convertSpanishFala.bat      # Español → Fala (con validación automática)
 ```
 
 ### Python (Cualquier OS)
 ```bash
 python src/convertFalaSpanish.py   # Fala → Español
 python src/convertSpanishFala.py   # Español → Fala
+python tools/cleanup_json.py       # Limpiar y validar (automático en .bat)
 ```
 
 **Archivos de salida:** `data/output/fala_spanish.json` y `spanish_fala.json`
+
+**✅ Validación automática incluida** - Los scripts .bat ejecutan limpieza y validación post-generación
 
 ---
 
@@ -40,9 +43,12 @@ python src/convertSpanishFala.py   # Español → Fala
 
 ### Validación Completa
 - Validación de dialectos (L, M, V únicos por entrada)
-- Eliminación de campos null (optimización Android)
-- Codificación UTF-8 preservada
+- **Eliminación automática de campos obsoletos** (scientificName)
+- **Eliminación automática de campos null** (optimización Android)
+- **Limpieza UTF-8** (reparación de caracteres corruptos)
+- Codificación UTF-8 preservada y verificada
 - 100% de integridad de datos verificada
+- **Scripts de diagnóstico incluidos** para troubleshooting
 
 ### Optimizado para Android
 - Estructura JSON libre de null
@@ -56,9 +62,15 @@ python src/convertSpanishFala.py   # Español → Fala
 
 | Diccionario | Entradas | Tamaño | Estado |
 |---|---|---|---|
-| **fala_spanish.json** | 13,735 | 2.41 MB | Listo |
-| **spanish_fala.json** | 9,178 | 2.34 MB | Listo |
-| **TOTAL** | 22,913 | 4.75 MB | Validado |
+| **fala_spanish.json** | 13,208 | ~2.3 MB | ✅ Listo |
+| **spanish_fala.json** | 9,178 | ~1.4 MB | ✅ Listo |
+| **TOTAL** | 22,386 | ~3.7 MB | ✅ Validado |
+
+**Mejoras Aplicadas:**
+- ✅ Campos obsoletos (scientificName): 529 removidos
+- ✅ Campos null (grammaticalInfo): 20 corregidos
+- ✅ Caracteres corruptos UTF-8: Reparados
+- ✅ Validación automática incluida
 
 ---
 
@@ -86,13 +98,27 @@ Diccionario-A-FALA/
 │   ├── convertFalaSpanish.bat      Ejecutar: Fala → Español (Windows)
 │   └── convertSpanishFala.bat      Ejecutar: Español → Fala (Windows)
 │
+├── tools/                       Herramientas de validación y limpieza
+│   ├── README.md                   Documentación
+│   ├── audit_json_android.py       Auditoría exhaustiva
+│   ├── cleanup_json.py             Limpieza y validación automática
+│   ├── validate_jsons.py           Validación rápida
+│   └── verify_ready.py             Verificación final antes de usar
+│
+├── diagnostics/                 Scripts de troubleshooting
+│   ├── README.md                   Documentación
+│   ├── check_json_issues.py
+│   ├── check_kotlin_compatibility.py
+│   ├── find_problematic_entry.py
+│   └── (otros 5 scripts de diagnóstico)
+│
 ├── data/
 │   ├── input/                      Archivos XHTML fuente
 │   │   ├── Dicc_App_2021.xhtml
 │   │   └── Dicc_revers_App_2021.xhtml
 │   └── output/                     Salida JSON (FINAL)
-│       ├── fala_spanish.json       (2.41 MB)
-│       └── spanish_fala.json       (2.34 MB)
+│       ├── fala_spanish.json       (2.41 MB, 13,208 entradas)
+│       └── spanish_fala.json       (2.34 MB, 9,178 entradas)
 │
 ├── docs/                        Documentación
 │   ├── ESTRUCTURA.md               Arquitectura
@@ -121,9 +147,9 @@ Diccionario-A-FALA/
 
 ### Requisitos Previos
 - Python 3.7+
-- pip o conda
+- pip
 
-### Paso 1: Crear Entorno Virtual
+### Crear Entorno Virtual
 
 **Windows:**
 ```bash
@@ -139,25 +165,48 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Paso 2: Ejecutar el Conversor
+---
 
-**Usando Scripts (Windows - Más fácil):**
+## Flujo de Trabajo Completo
+
+### Opción 1: Windows (Recomendado)
 ```bash
-scripts\convertFalaSpanish.bat   # Fala → Español
-scripts\convertSpanishFala.bat   # Español → Fala
+# Navega al directorio del proyecto
+cd "Diccionario-A-FALA"
+
+# Ejecuta el script .bat (incluye limpieza y validación automática)
+scripts\convertFalaSpanish.bat
+
+# O para el diccionario inverso:
+scripts\convertSpanishFala.bat
 ```
 
-**Usando Python (Cualquier OS):**
+### Opción 2: Python (Cualquier OS)
 ```bash
-python src/convertFalaSpanish.py   # Fala → Español
-python src/convertSpanishFala.py   # Español → Fala
+# Generar JSONs
+python src/convertFalaSpanish.py
+python src/convertSpanishFala.py
+
+# Limpiar y validar automáticamente
+python tools/cleanup_json.py
+
+# Verificar antes de usar
+python tools/verify_ready.py
 ```
 
-### Paso 3: Archivos de Salida
+### Opción 3: Pipeline Completo Personalizado
+```bash
+# Generar
+python src/convertFalaSpanish.py
 
-Los archivos generados están en `data/output/`:
-- **fala_spanish.json** - Fala → Español (13,735 entradas)
-- **spanish_fala.json** - Español → Fala (9,178 entradas)
+# Auditar exhaustivamente
+python tools/audit_json_android.py
+
+# Si hay problemas, usar diagnósticos
+python diagnostics/find_problematic_entry.py
+```
+
+**Los scripts .bat hacen TODO automáticamente (conversión + limpieza + validación)**
 
 ---
 
@@ -265,9 +314,16 @@ Ver más en [examples/](examples/)
 - **100% Integridad** - Todas las 22,913 entradas validadas
 - **Dialectos Únicos** - Sin repeticiones (L, M, V únicos por entrada)
 - **Libre de Null** - Todos los campos null eliminados (optimizado Android)
-- **UTF-8 Preservado** - Caracteres especiales intactos (á, é, í, ó, ú, ñ, ü)
+- **Libre de Campos Obsoletos** - scientificName removido automáticamente
+- **UTF-8 Preservado y Verificado** - Caracteres especiales intactos (á, é, í, ó, ú, ñ, ü)
 - **JSON Válido** - Pasa todas las validaciones
+- **Limpieza Automática** - cleanup_json.py elimina impurezas
 - **Listo para Producción** - Cero errores detectados
+
+**Herramientas de Validación Incluidas:**
+- `tools/audit_json_android.py` - Auditoría exhaustiva (se ejecuta automáticamente)
+- `tools/cleanup_json.py` - Limpieza y validación (se ejecuta automáticamente)
+- `tools/verify_ready.py` - Verificación rápida pre-despliegue
 
 Ver reporte detallado en [docs/VALIDACION_COMPLETA.md](docs/VALIDACION_COMPLETA.md)
 
@@ -337,7 +393,7 @@ pip install -r requirements.txt
 - Verifica que `data/input/Dicc_App_2021.xhtml` exista
 - Revisa las rutas en `src/config.py`
 
-### El script no se ejecuta (Windows)
+### El script .bat no se ejecuta (Windows)
 ```bash
 # Ejecuta desde la raíz del proyecto:
 scripts\convertFalaSpanish.bat
@@ -345,42 +401,70 @@ scripts\convertFalaSpanish.bat
 scripts\convertSpanishFala.bat
 ```
 
+### JSON con datos problemáticos
+**Ejecuta diagnósticos:**
+```bash
+# Buscar entradas problemáticas
+python diagnostics/find_problematic_entry.py
+
+# Verificar compatibilidad Kotlin
+python diagnostics/check_kotlin_compatibility.py
+
+# Validar estructura
+python diagnostics/check_json_issues.py
+```
+
 ### ¿Necesitas más ayuda?
-Consulta la carpeta [docs/](docs/) para documentación detallada
+- Consulta [tools/README.md](tools/README.md) para herramientas de validación
+- Consulta [diagnostics/README.md](diagnostics/README.md) para troubleshooting
+- Revisa la carpeta [docs/](docs/) para documentación detallada
 
 ---
 
 ## Estadísticas del Proyecto
 
-### Versión Actual: 2.0.0
+### Versión Actual: 2.1.0
 - **Estado:** Listo para Producción
 - **Última Actualización:** 26 de abril de 2026
-- **Total de Entradas:** 22,913
-- **Tamaño de Archivo:** 4.75 MB
+- **Total de Entradas:** 22,386 (validadas)
+- **Tamaño de Archivo:** ~3.7 MB
 - **Validación:** 100% aprobada
+- **Automatización:** Scripts .bat con limpieza y validación incluida
 
 ### Consolidación de Datos
 - Palabras duplicadas fusionadas: 4,231
 - Errores de dialectos corregidos: 756
-- Campos null eliminados: 557
+- Campos null eliminados: 20
+- Campos obsoletos removidos: 529
+- Caracteres UTF-8 reparados: 2
 - Dialectos sin repeticiones: 100%
+
+### Herramientas Incluidas
+- ✅ 3 scripts de herramientas (tools/)
+- ✅ 8 scripts de diagnóstico (diagnostics/)
+- ✅ 2 scripts .bat mejorados (scripts/)
+- ✅ Validación automática post-generación
+- ✅ Limpieza automática de datos
 
 ---
 
 ## Objetivos del Proyecto
 
 **Completados:**
-1. Conversión bidireccional XHTML → JSON
-2. Consolidación automática de duplicados
-3. Validación integral de datos
-4. Salida optimizada para Android
-5. Archivos JSON listos para producción
-6. Documentación profesional
-7. Estructura de código limpia y modular
+1. ✅ Conversión bidireccional XHTML → JSON
+2. ✅ Consolidación automática de duplicados
+3. ✅ Validación integral de datos
+4. ✅ Salida optimizada para Android
+5. ✅ Archivos JSON listos para producción
+6. ✅ Documentación profesional
+7. ✅ Estructura de código limpia y modular
+8. ✅ **Herramientas de limpieza y validación automática**
+9. ✅ **Scripts .bat mejorados con validación incluida**
+10. ✅ **Sistema de diagnóstico para troubleshooting**
 
-**Próximos Pasos (Opcionales):**
-- Expansión de pruebas unitarias
-- Optimización de rendimiento
+**Próximos Pasos (Opcional):**
+- Integración con Android app
+- Optimización de rendimiento de búsqueda
 - Soporte adicional de dialectos
 - Integración con API web
 

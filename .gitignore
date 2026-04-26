@@ -1,9 +1,22 @@
-# ═════════════════════════════════════════════════════════════════════════════
+# =========================================================================
 # .gitignore - A FALA Dictionary Project
-# ═════════════════════════════════════════════════════════════════════════════
+# =========================================================================
+
+# CARPETAS PRINCIPALES A INCLUIR EN REPOSITORIO
+# =========================================================================
+# INCLUIR: src/               - Codigo fuente Python
+# INCLUIR: data/input/        - Archivos XHTML originales
+# INCLUIR: data/output/       - JSONs finales validados
+# INCLUIR: tools/             - Herramientas de validacion y limpieza
+# INCLUIR: diagnostics/       - Scripts de diagnostico
+# INCLUIR: scripts/           - Scripts .bat para Windows
+# INCLUIR: docs/              - Documentacion del proyecto
+# INCLUIR: android/           - Modelos Kotlin para Android
+# INCLUIR: tests/             - Pruebas unitarias
+# INCLUIR: Archivos config: requirements.txt, README.md, LICENSE, etc.
 
 # PYTHON - Entorno Virtual y dependencias
-# ─────────────────────────────────────────────────────────────────────────────
+# =========================================================================
 .venv/
 venv/
 env/
@@ -13,7 +26,7 @@ pip-log.txt
 pip-delete-this-directory.txt
 
 # PYTHON - Archivos compilados y caché
-# ─────────────────────────────────────────────────────────────────────────────
+# =========================================================================
 __pycache__/
 *.py[cod]
 *$py.class
@@ -27,7 +40,7 @@ __pycache__/
 htmlcov/
 
 # PYTHON - Distribución
-# ─────────────────────────────────────────────────────────────────────────────
+# =========================================================================
 build/
 develop-eggs/
 dist/
@@ -46,7 +59,7 @@ wheels/
 MANIFEST
 
 # IDEs - VSCode, PyCharm, etc.
-# ─────────────────────────────────────────────────────────────────────────────
+# =========================================================================
 .vscode/
 .idea/
 *.swp
@@ -57,7 +70,7 @@ MANIFEST
 *.sublime-workspace
 
 # ARCHIVOS TEMPORALES Y LOGS
-# ─────────────────────────────────────────────────────────────────────────────
+# =========================================================================
 *.tmp
 *.log
 *.bak
@@ -66,36 +79,44 @@ MANIFEST
 *.cache
 
 # SISTEMA OPERATIVO
-# ─────────────────────────────────────────────────────────────────────────────
+# =========================================================================
 Thumbs.db
 .DS_Store
 desktop.ini
 
 # DATOS INTERMEDIOS (MANTENER ARCHIVOS FINALES EN data/output/)
-# ─────────────────────────────────────────────────────────────────────────────
-# Ignorar archivos temporales
+# =========================================================================
+# Ignorar archivos temporales y backups
 data/output/*.tmp
 data/output/*.bak
+data/output/*.backup
 
-# INCLUIR archivos finales (por defecto se incluyen)
+# INCLUIR: Archivos finales validados
 # !data/output/fala_spanish.json
 # !data/output/spanish_fala.json
 
 # NOTAS PERSONALES Y RESPALDOS
-# ─────────────────────────────────────────────────────────────────────────────
+# =========================================================================
 backups/
 *.bak
 *.orig
 notas_*.txt
 personal/
 
-# SCRIPTS DE VALIDACIÓN Y VERIFICACIÓN TEMPORALES
-# ─────────────────────────────────────────────────────────────────────────────
-verify*.py
+# SCRIPTS DE PRODUCCION A INCLUIR
+# =========================================================================
+# INCLUIR: tools/ (herramientas de validacion y limpieza)
+# INCLUIR: diagnostics/ (scripts de diagnostico)
+# INCLUIR: scripts/ (scripts .bat para Windows)
+
+# ARCHIVOS TEMPORALES A IGNORAR
+# =========================================================================
 test_temp*.py
+*_debug.py
+*.test.json
 
 # GITHUB / GIT
-# ─────────────────────────────────────────────────────────────────────────────
+# =========================================================================
 .git/
 .gitattributes
 .github/workflows/*.yml~

@@ -6,13 +6,11 @@ Consolida palabras duplicadas en arrays de traducciones
 """
 
 import json
-import os
 import html
 import re
 import uuid
 from pathlib import Path
 from bs4 import BeautifulSoup
-from collections import defaultdict
 
 
 def raw_text_of(element):
@@ -33,39 +31,34 @@ def clean_text(text):
     return text if text else None
 
 
-def expand_dialect_markers(text, dialect_map):
-    """Expande marcadores de dialectos si es necesario."""
-    if not text or not dialect_map:
-        return text
-    for code, full_name in dialect_map.items():
-        text = re.sub(r'\[' + code + r'\]', f'({full_name})', text)
-    return text
-
-
-def collect_dialect_labels(node, dialect_map):
+def collect_dialect_labels(node):
     """Recolecta etiquetas de dialectos (L, M, V) concatenadas."""
     if node is None:
         return None
     
+    # Buscar dialectos: primero con lang='fax', si no, cualquier span en el contenedor
     labels = []
-    for d in node.select(".dialectlabelsrs .abbreviation span[lang='fax']"):
-        text = raw_text_of(d)
-        if text:
-            labels.append(text)
+    dialect_container = node.select_one(".dialectlabelsrs")
     
-    if not labels:
-        for d in node.select(".dialectlabelsrs .abbreviation span"):
+    if dialect_container:
+        for d in dialect_container.select(".abbreviation span[lang='fax']"):
             text = raw_text_of(d)
             if text:
                 labels.append(text)
+        
+        # Si no hay spans con lang='fax', intentar sin atributo
+        if not labels:
+            for d in dialect_container.select(".abbreviation span"):
+                text = raw_text_of(d)
+                if text:
+                    labels.append(text)
     
-    result = "".join(labels) if labels else None
-    return result if result else None
+    return "".join(labels) if labels else None
 
 
-def extract_entries_bidirectional(xhtml_file, is_reverse, dialect_map):
+def extract_entries_bidirectional(xhtml_file, is_reverse):
     """
-    Parsea XHTML y extrae entradas.
+    Parsea XHTML y extrae entradas crudas.
     Si is_reverse=False: word=mainheadword (Fala), translation=gloss (Español)
     Si is_reverse=True:  word=gloss (Español), translation=mainheadword (Fala)
     """
@@ -74,72 +67,67 @@ def extract_entries_bidirectional(xhtml_file, is_reverse, dialect_map):
         soup = BeautifulSoup(f.read(), 'html.parser')
     
     entries = []
-    used_ids = set()
     
-    for entry in soup.find_all("div", class_="entry"):
-        entry_id = entry.get("id") or str(uuid.uuid4())
+    for entry_elem in soup.find_all("div", class_="entry"):
+        entry_id = entry_elem.get("id") or str(uuid.uuid4())
         
-        # PALABRA PRINCIPAL (mainheadword - siempre Fala)
-        main = entry.find("span", class_="mainheadword")
+        # Extraer palabra Fala (mainheadword)
+        main = entry_elem.find("span", class_="mainheadword")
         word_fala = None
-        
         if main:
-            fax_spans = main.find_all("span", attrs={"lang": "fax"})
-            if fax_spans:
-                first_span = fax_spans[0]
-                a_tag = first_span.find("a")
-                word_fala = raw_text_of(a_tag) if a_tag else raw_text_of(first_span)
+            # Buscar primero con lang='fax', luego <a>, luego el span completo
+            fax_span = main.find("span", attrs={"lang": "fax"})
+            if fax_span:
+                a_tag = fax_span.find("a")
+                word_fala = raw_text_of(a_tag or fax_span)
             else:
                 a_tag = main.find("a")
-                word_fala = raw_text_of(a_tag) if a_tag else raw_text_of(main)
+                word_fala = raw_text_of(a_tag or main)
         
         word_fala = clean_text(word_fala)
         if not word_fala:
             continue
         
-        # TRADUCCIÓN/GLOSA (gloss - siempre Español)
+        # Extraer traducción Español (gloss)
+        gloss = entry_elem.find("span", class_="gloss")
         translation_es = None
-        gloss = entry.find("span", class_="gloss")
         if gloss:
-            es_spans = gloss.find_all("span", attrs={"lang": "es"})
-            if es_spans:
-                translation_es = raw_text_of(es_spans[0])
-            else:
-                translation_es = raw_text_of(gloss)
-        
+            es_span = gloss.find("span", attrs={"lang": "es"})
+            translation_es = raw_text_of(es_span or gloss)
         translation_es = clean_text(translation_es)
         
-        # INFORMACIÓN GRAMATICAL
+        # Extraer información gramatical
         grammatical_info = None
-        shared = entry.find("span", class_="sharedgrammaticalinfo")
+        shared = entry_elem.find("span", class_="sharedgrammaticalinfo")
         if shared:
             pos = shared.find("span", class_="partofspeech")
-            grammatical_info = clean_text(raw_text_of(pos))
+        else:
+            pos = entry_elem.find("span", class_="partofspeech")
+        grammatical_info = clean_text(raw_text_of(pos)) if pos else None
         
-        if not grammatical_info:
-            pos = entry.find("span", class_="partofspeech")
-            grammatical_info = clean_text(raw_text_of(pos))
+        # Extraer dialectos
+        dialects = collect_dialect_labels(entry_elem)
         
-        # DIALECTOS
-        dialects = collect_dialect_labels(entry, dialect_map)
-        
-        # DEFINICIONES
+        # Extraer definiciones
         definitions = []
-        for d in entry.select(".definition"):
-            def_text = clean_text(raw_text_of(d))
-            if def_text and def_text not in definitions:
-                definitions.append(expand_dialect_markers(def_text, dialect_map))
+        seen_defs = set()
+        for def_elem in entry_elem.select(".definition"):
+            def_text = clean_text(raw_text_of(def_elem))
+            # Evitar duplicados
+            if def_text and def_text not in seen_defs:
+                definitions.append(def_text)
+                seen_defs.add(def_text)
         
-        # NOMBRE CIENTÍFICO
+        # Extraer nombre científico
         scientific_name = None
-        sci = entry.find("span", class_="scientificname")
+        sci = entry_elem.find("span", class_="scientificname")
         if sci:
             scientific_name = clean_text(raw_text_of(sci))
         
-        # Construir entrada según dirección
+        # Determinar palabra y traducción según dirección
         if is_reverse:
             word = translation_es if translation_es else None
-            translation = word_fala if word_fala else None
+            translation = word_fala
         else:
             word = word_fala
             translation = translation_es
@@ -147,12 +135,7 @@ def extract_entries_bidirectional(xhtml_file, is_reverse, dialect_map):
         if not word:
             continue
         
-        if entry_id in used_ids:
-            continue
-        
-        used_ids.add(entry_id)
-        
-        # Construir diccionario de entrada
+        # Construir entrada
         entry_dict = {
             "id": entry_id,
             "word": word,
@@ -185,127 +168,118 @@ def deduplicate_dialects(dialects_str):
 
 
 def clean_entry(entry):
-    """Elimina campos null o vacíos de una entrada, incluyendo traducciones nulas en arrays."""
+    """Elimina campos null o vacíos. Reemplaza null por "" en campos requeridos."""
     result = {}
     for key, value in entry.items():
+        # Campos que NUNCA deben ser null (requeridos por modelo Android)
+        if key in ("id", "word", "grammaticalInfo"):
+            result[key] = value if value is not None and value != "" else ""
+        
         # Tratar especialmente los arrays de traducciones
-        if key in ("translations",) and isinstance(value, list):
+        elif key == "translations" and isinstance(value, list):
             # Filtrar traducciones con translation null o vacía
-            cleaned_translations = [
-                t for t in value 
-                if t.get("translation") is not None and t.get("translation") != ""
-            ]
+            cleaned_translations = []
+            for t in value:
+                if isinstance(t, dict):
+                    trans_text = t.get("translation")
+                    if trans_text is not None and trans_text != "":
+                        # Limpiar traducciones: asegurar que dialects sea string
+                        clean_trans = {
+                            "translation": trans_text,
+                            "dialects": t.get("dialects") if t.get("dialects") else ""
+                        }
+                        cleaned_translations.append(clean_trans)
             # Solo incluir si quedan traducciones después de limpiar
             if cleaned_translations:
                 result[key] = cleaned_translations
+        
         # Otros arrays: incluir si no están vacíos
         elif isinstance(value, list):
             if len(value) > 0:
                 result[key] = value
+        
         # Valores escalares: incluir si no son null o vacíos
         elif value is not None and value != "":
             result[key] = value
+    
     return result
 
 
-def consolidate_entries_normal(entries):
+def consolidate_entries(entries):
     """
-    Consolida entradas de Fala→Español.
-    Agrupa por palabra, mantiene traducción como campo simple.
+    Consolida entradas agrupando por palabra.
+    Agrupa traducciones en array con dialectos deduplicados.
     """
     consolidated = {}
     
     for entry in entries:
         word = entry.get("word")
+        if not word:
+            continue
         
         if word not in consolidated:
-            # Primera vez que vemos esta palabra
+            # Primera vez: crear estructura base
             consolidated[word] = {
                 "id": entry.get("id"),
                 "word": word,
-                "grammaticalInfo": entry.get("grammaticalInfo"),
-                "dialects": deduplicate_dialects(entry.get("dialects")),
                 "translations": []
             }
+            # Agregar campos opcionales (NOTA: scientificName está obsoleto, no incluir)
+            if entry.get("grammaticalInfo"):
+                consolidated[word]["grammaticalInfo"] = entry.get("grammaticalInfo")
+            if entry.get("definitions"):
+                consolidated[word]["definitions"] = entry.get("definitions")
         
-        # Agregar traducción
-        translation_entry = {
-            "translation": entry.get("translation"),
-            "dialects": deduplicate_dialects(entry.get("dialects"))
-        }
-        
-        # Evitar traducciones duplicadas
-        if translation_entry not in consolidated[word]["translations"]:
-            consolidated[word]["translations"].append(translation_entry)
-        
-        # Agregar campos opcionales de la primera entrada
-        if not consolidated[word].get("scientificName") and entry.get("scientificName"):
-            consolidated[word]["scientificName"] = entry.get("scientificName")
-        
-        if not consolidated[word].get("definitions") and entry.get("definitions"):
-            consolidated[word]["definitions"] = entry.get("definitions")
-    
-    result = []
-    for entry in consolidated.values():
-        # Si solo hay una traducción, simplificar estructura
-        if len(entry["translations"]) == 1:
-            entry["translation"] = entry["translations"][0]["translation"]
-            entry["dialects"] = entry["translations"][0]["dialects"]
-            del entry["translations"]
-        else:
-            # Mantener array de traducciones
-            pass
-        
-        # Limpiar campos null
-        cleaned = clean_entry(entry)
-        result.append(cleaned)
-    
-    return result
-
-
-def consolidate_entries_reverse(entries):
-    """
-    Consolida entradas de Español→Fala.
-    Agrupa por palabra española, agrupa Fala en array con dialectos.
-    """
-    consolidated = {}
-    
-    for entry in entries:
-        word = entry.get("word")
-        
-        if word not in consolidated:
-            consolidated[word] = {
-                "id": entry.get("id"),
-                "word": word,
-                "grammaticalInfo": entry.get("grammaticalInfo"),
-                "translations": []
+        # Crear entrada de traducción solo si hay algo que traducir
+        translation = entry.get("translation")
+        if translation:
+            translation_entry = {
+                "translation": translation,
+                "dialects": deduplicate_dialects(entry.get("dialects"))
             }
-        
-        # Agregar traducción (siempre array)
-        translation_entry = {
-            "translation": entry.get("translation"),
-            "dialects": deduplicate_dialects(entry.get("dialects"))
-        }
-        
-        # Evitar traducciones duplicadas
-        if translation_entry not in consolidated[word]["translations"]:
-            consolidated[word]["translations"].append(translation_entry)
+            
+            # Evitar duplicados (comparación by dict values)
+            if translation_entry not in consolidated[word]["translations"]:
+                consolidated[word]["translations"].append(translation_entry)
     
+    # Convertir a lista y limpiar campos nulos/vacíos
     result = []
     for entry in consolidated.values():
-        # Limpiar campos null
         cleaned = clean_entry(entry)
-        result.append(cleaned)
+        if cleaned.get("translations"):  # Solo incluir si hay traducciones
+            result.append(cleaned)
     
     return result
 
 
 def save_json(data, output_path):
-    """Guarda datos a JSON con UTF-8 encoding."""
-    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    """
+    Guarda datos a JSON con UTF-8 encoding puro.
+    - ensure_ascii=False: Preserva acentos (á, é, ñ, etc.)
+    - encoding='utf-8': Garantiza encoding correcto
+    - Limpia caracteres corruptos
+    """
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    
+    # Limpiar caracteres corruptos antes de guardar
+    cleaned_data = _clean_corrupted_chars(data)
+    
     with open(output_path, 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    print(f"✓ Guardado: {output_path}")
+        json.dump(cleaned_data, f, ensure_ascii=False, indent=2)
+
+
+def _clean_corrupted_chars(obj):
+    """Limpia caracteres corruptos en strings (Ó → ó, etc.)"""
+    if isinstance(obj, dict):
+        return {k: _clean_corrupted_chars(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [_clean_corrupted_chars(item) for item in obj]
+    elif isinstance(obj, str):
+        # Reparar caracteres corruptos típicos
+        return obj.replace('Ó', 'ó').replace('Á', 'á').replace('É', 'é').replace('Í', 'í').replace('Ú', 'ú')
+    else:
+        return obj
 
 
 def convert_xhtml_to_json(input_file, output_file, is_reverse=False):
@@ -320,98 +294,20 @@ def convert_xhtml_to_json(input_file, output_file, is_reverse=False):
     input_file = Path(input_file)
     output_file = Path(output_file)
     
-    dialect_map = {"L": "Lagarteiru", "M": "Mañegu", "V": "Valverdeiru"}
-    
     print(f"  Leyendo: {input_file}")
     
     if not input_file.exists():
         raise FileNotFoundError(f"Archivo no encontrado: {input_file}")
     
-    # Extraer entradas
-    entries = extract_entries_bidirectional(
-        str(input_file),
-        is_reverse=is_reverse,
-        dialect_map=dialect_map
-    )
-    
+    # Extraer entradas crudas del XHTML
+    entries = extract_entries_bidirectional(str(input_file), is_reverse=is_reverse)
     print(f"  → Extracción: {len(entries)} entradas")
     
-    # Consolidar
-    if is_reverse:
-        consolidated = consolidate_entries_reverse(entries)
-    else:
-        consolidated = consolidate_entries_normal(entries)
-    
+    # Consolidar duplicados
+    consolidated = consolidate_entries(entries)
     print(f"  → Consolidación: {len(consolidated)} entradas únicas")
     
     # Guardar
-    save_json(consolidated, str(output_file))
-    print(f"  → Tamaño final: {len(str(consolidated))} caracteres")
+    save_json(consolidated, output_file)
+    print(f"  → Guardado: {output_file.name}")
 
-
-def process_dictionaries():
-    """Procesa ambos diccionarios con consolidación."""
-    
-    print("\n" + "="*70)
-    print("CONVERSOR BIDIRECCIONAL CON CONSOLIDACIÓN")
-    print("="*70 + "\n")
-    
-    base_dir = Path(__file__).parent
-    input_dir = base_dir / "data" / "input"
-    output_dir = base_dir / "data" / "output"
-    
-    dialect_map = {"L": "Lagarteiru", "M": "Mañegu", "V": "Valverdeiru"}
-    
-    # Diccionario Normal (Fala → Español)
-    print("[1/2] Procesando: Fala → Español")
-    xhtml_normal = input_dir / "Dicc_App_2021.xhtml"
-    
-    if xhtml_normal.exists():
-        entries_normal = extract_entries_bidirectional(
-            str(xhtml_normal),
-            is_reverse=False,
-            dialect_map=dialect_map
-        )
-        
-        print(f"  → Extracción: {len(entries_normal)} entradas")
-        
-        # Consolidar
-        consolidated_normal = consolidate_entries_normal(entries_normal)
-        print(f"  → Consolidación: {len(consolidated_normal)} entradas únicas")
-        
-        output_normal = output_dir / "Dicc_App_2021.json"
-        save_json(consolidated_normal, str(output_normal))
-        print()
-    else:
-        print(f"  ✗ Archivo no encontrado: {xhtml_normal}\n")
-    
-    # Diccionario Inverso (Español → Fala)
-    print("[2/2] Procesando: Español → Fala")
-    xhtml_reverse = input_dir / "Dicc_revers_App_2021.xhtml"
-    
-    if xhtml_reverse.exists():
-        entries_reverse = extract_entries_bidirectional(
-            str(xhtml_reverse),
-            is_reverse=True,
-            dialect_map=dialect_map
-        )
-        
-        print(f"  → Extracción: {len(entries_reverse)} entradas")
-        
-        # Consolidar con estructura diferente
-        consolidated_reverse = consolidate_entries_reverse(entries_reverse)
-        print(f"  → Consolidación: {len(consolidated_reverse)} entradas únicas")
-        
-        output_reverse = output_dir / "Dicc_revers_App_2021.json"
-        save_json(consolidated_reverse, str(output_reverse))
-        print()
-    else:
-        print(f"  ✗ Archivo no encontrado: {xhtml_reverse}\n")
-    
-    print("="*70)
-    print("✓ Conversión completada exitosamente")
-    print("="*70 + "\n")
-
-
-if __name__ == "__main__":
-    process_dictionaries()
