@@ -1,0 +1,101 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# .gitignore - A FALA Dictionary Project
+# ═════════════════════════════════════════════════════════════════════════════
+
+# PYTHON - Entorno Virtual y dependencias
+# ─────────────────────────────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+.env
+pip-log.txt
+pip-delete-this-directory.txt
+
+# PYTHON - Archivos compilados y caché
+# ─────────────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+
+# PYTHON - Distribución
+# ─────────────────────────────────────────────────────────────────────────────
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# IDEs - VSCode, PyCharm, etc.
+# ─────────────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-project
+*.sublime-workspace
+
+# ARCHIVOS TEMPORALES Y LOGS
+# ─────────────────────────────────────────────────────────────────────────────
+*.tmp
+*.log
+*.bak
+.history/
+*.temp
+*.cache
+
+# SISTEMA OPERATIVO
+# ─────────────────────────────────────────────────────────────────────────────
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# DATOS INTERMEDIOS (MANTENER ARCHIVOS FINALES EN data/output/)
+# ─────────────────────────────────────────────────────────────────────────────
+# Ignorar archivos temporales
+data/output/*.tmp
+data/output/*.bak
+
+# INCLUIR archivos finales (por defecto se incluyen)
+# !data/output/fala_spanish.json
+# !data/output/spanish_fala.json
+
+# NOTAS PERSONALES Y RESPALDOS
+# ─────────────────────────────────────────────────────────────────────────────
+backups/
+*.bak
+*.orig
+notas_*.txt
+personal/
+
+# SCRIPTS DE VALIDACIÓN Y VERIFICACIÓN TEMPORALES
+# ─────────────────────────────────────────────────────────────────────────────
+verify*.py
+test_temp*.py
+
+# GITHUB / GIT
+# ─────────────────────────────────────────────────────────────────────────────
+.git/
+.gitattributes
+.github/workflows/*.yml~
